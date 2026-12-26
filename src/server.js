@@ -208,4 +208,4 @@ if (require.main === module) {
   server.listen(PORT, () => console.log(`Prší běží na http://localhost:${PORT}`));
 }
 
-module.exports = { server };
+module.exports = { server, wss };
