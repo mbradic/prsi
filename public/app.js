@@ -78,12 +78,43 @@ function nameOf(id) {
   return p ? p.name : '?';
 }
 
+const SVG = {
+  hearts: '<path fill="#d62828" d="M12 22S3 16 3 9.500A5 5 0 0 1 12 7a5 5 0 0 1 9 2.500C21 16 12 22 12 22z"/>',
+  leaves: '<path fill="#2f9e44" stroke="#1b5e20" stroke-width="1" d="M12 1C5 5 3 12 7.500 17.500c1.600 2 3.300 2.800 4.500 5.500 1.200-2.700 2.900-3.500 4.500-5.500C21 12 19 5 12 1z"/><path stroke="#1b5e20" stroke-width="1" fill="none" d="M12 4v17M12 10l-3-2M12 14l3-2M12 14l-3-2"/>',
+  bells: '<circle cx="12" cy="13" r="9" fill="#f2b705" stroke="#b07a00" stroke-width="1.200"/><path stroke="#b07a00" stroke-width="1.500" fill="none" d="M4 14h16M12 14v4"/><circle cx="12" cy="18.500" r="1.200" fill="#b07a00"/><circle cx="12" cy="2.800" r="1.800" fill="none" stroke="#b07a00" stroke-width="1.200"/>',
+  acorns: '<path fill="#a9743a" stroke="#5a3a14" stroke-width="1" d="M6 11c0 7 2.800 11 6 11s6-4 6-11z"/><path fill="#6b8e23" stroke="#3d5214" stroke-width="1" d="M4.500 11.500C4.500 7 8 5 12 5s7.500 2 7.500 6.500z"/><path stroke="#3d5214" stroke-width="1.500" d="M12 5V2"/>',
+};
+const PIPS = {
+  7: [[36, 20], [64, 20], [36, 50], [64, 50], [36, 80], [64, 80], [50, 35]],
+  8: [[36, 20], [64, 20], [36, 50], [64, 50], [36, 80], [64, 80], [50, 35], [50, 65]],
+  9: [[36, 18], [64, 18], [36, 39], [64, 39], [36, 61], [64, 61], [36, 82], [64, 82], [50, 50]],
+  10: [[36, 18], [64, 18], [36, 39], [64, 39], [36, 61], [64, 61], [36, 82], [64, 82], [50, 29], [50, 71]],
+};
+const COURT = { J: 'Spodek', Q: 'Svršek', K: 'Král', A: 'Eso' };
+
+function suitIcon(suit, cls = '') {
+  const s = el('span', { class: `ico ${cls}` });
+  s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[suit]}</svg>`;
+  return s;
+}
+
 function cardEl(card, opts = {}) {
   const tag = opts.onclick ? 'button' : 'div';
   const c = el(tag, { class: `card ${card.suit}${opts.playable ? ' playable' : ''}${opts.dim ? ' dim' : ''}`, onclick: opts.onclick, disabled: opts.disabled });
-  c.title = `${SUIT[card.suit].name} ${card.rank}`;
+  c.title = `${SUIT[card.suit].name} ${COURT[card.rank] || card.rank}`;
   const label = RANK[card.rank] || card.rank;
-  c.append(el('span', {}, label), el('span', { class: 's' }, SUIT[card.suit].sym), el('span', {}, label));
+  const corner = (cls) => el('span', { class: `corner ${cls}` }, el('span', {}, label), suitIcon(card.suit));
+  c.append(corner('tl'), corner('br'));
+  if (PIPS[card.rank]) {
+    for (const [x, y] of PIPS[card.rank]) {
+      const pip = suitIcon(card.suit, `pip${y > 50 ? ' flip' : ''}`);
+      pip.style.left = `${x}%`;
+      pip.style.top = `${y}%`;
+      c.append(pip);
+    }
+  } else {
+    c.append(suitIcon(card.suit, `big${card.rank === 'A' ? ' ace' : ''}`), el('span', { class: 'court' }, COURT[card.rank]));
+  }
   return c;
 }
 
@@ -144,7 +175,7 @@ function renderGame() {
       el('div', { class: 'pile' },
         el('button', { class: 'card back', onclick: () => send({ type: 'draw' }), disabled: !mine, title: 'Líznout' }),
         el('div', {}, mine ? drawLabel : `Balíček: ${state.deckSize}`)),
-      el('div', { class: 'pile' }, cardEl(state.top), el('div', {}, `${SUIT[state.suit].sym} ${SUIT[state.suit].name}`))),
+      el('div', { class: 'pile' }, cardEl(state.top), el('div', {}, suitIcon(state.suit, 'inline'), ` ${SUIT[state.suit].name}`))),
     el('div', { class: 'status' }, statusText()),
     el('div', { class: 'hand' }, state.hand.map((c) =>
       cardEl(c, {
@@ -169,13 +200,13 @@ function renderGame() {
     nodes.push(el('div', { class: 'modal', onclick: (e) => { if (e.target.classList.contains('modal')) { pickingSuitFor = null; render(); } } },
       el('div', { class: 'box' }, el('div', {}, 'Vyber barvu'),
         el('div', { class: 'suits' }, Object.keys(SUIT).map((s) =>
-          el('button', { class: `card ${s}`, title: SUIT[s].name, onclick: () => send({ type: 'play', card: pickingSuitFor, suit: s }) }, el('span', { class: 's' }, SUIT[s].sym)))))));
+          el('button', { class: `card ${s}`, title: SUIT[s].name, onclick: () => send({ type: 'play', card: pickingSuitFor, suit: s }) }, suitIcon(s)))))));
   }
   return nodes;
 }
 
 function render() {
-  app.replaceChildren(...(!state ? renderLobby() : !state.started ? renderWaiting() : renderGame()));
+  app.replaceChildren(...(!state ? renderLobby() : !state.started ? renderWaiting() : renderGame()).filter(Boolean));
   if (state && state.winner && lastWinnerShown !== state.winner) {
     lastWinnerShown = state.winner;
     if (navigator.vibrate) navigator.vibrate(200);
